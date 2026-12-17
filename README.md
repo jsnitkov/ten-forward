@@ -1,49 +1,81 @@
 # Ten-Forward: recipes and Cook mode
 
-A small, private recipe app in a single file (`index.html`), built the same way
-as Hoth. No accounts and no cloud. Recipes and photos are saved only in the
-browser storage of the device you add them on.
+A small, private recipe app for iPhone, iPad and Mac. The whole app is
+`index.html`; there is no server. Colors come from photos of the Ten Forward
+set in *Star Trek: The Next Generation*.
 
 ## What it does
 
 - **Recipes** with a photo, ingredients, steps and notes, plus search.
 - **Cook mode** shows large text, lets you tick off ingredients and steps, and
-  keeps the iPhone or iPad screen on. The label under the recipe name says
-  whether the screen is actually being held on.
+  keeps the screen on. The label under the recipe name says whether the screen
+  is actually being held on.
 - **Adjustable ingredient:** in the editor, turn on "Adjust this in Cook mode"
   for one ingredient, usually the meat. In Cook mode, change its weight and the
-  other amounts rescale. The saved recipe doesn't change.
-- **Backup:** export everything, photos included, to one file, and restore it
-  later or on another device. Restoring replaces what's on that device.
+  other amounts rescale. The saved recipe doesn't change. A range such as
+  4-5 lb counts as its midpoint.
+- **Sync** between devices through GitHub, encrypted, behind one passphrase.
+- **Backup** to a file, and restore from it.
+- **Works offline** once it has been opened online. Edits sync later.
 
 ## Where it lives
 
 GitHub Pages serves the app from this repo's `master` branch at
 **https://jsnitkov.github.io/ten-forward/**. Pushing to `master` redeploys it.
-The repo holds only the app's code, never your recipes or photos.
 
-To install it on an iPhone or iPad, open that address in Safari, then tap
-**Share**, **Add to Home Screen**, **Add**. Always open it from that icon so
-your recipes stay in one place.
+- **iPhone or iPad:** open that address in Safari, then Share, Add to Home Screen.
+- **Mac:** open it in Safari, then File, Add to Dock. In Chrome, use the install
+  button in the address bar.
 
-## Good to know
+Always open it from that icon, so each device keeps one copy of the recipes.
 
-- **Keeping the screen on needs HTTPS** and iOS 16.4 or later. For the
-  home-screen app, use iOS 18.4 or later. It doesn't work from a plain
-  `http://` address on your network.
-- Amounts and times written inside the step text don't rescale, and neither do
-  amounts that aren't numbers ("a pinch").
-- Each device keeps its own recipes. Use Backup to copy them across.
-- Deleting the app or clearing Safari's website data deletes the recipes, so
-  export a backup now and then.
+## How sync works
 
-## Running it on a Mac
+Encrypted recipes are stored in a separate public repo,
+`jsnitkov/ten-forward-data`:
+
+- `vault.json` holds the recipe text and the GitHub token used for saving.
+- `photos/` holds one encrypted file per photo.
+
+Everything is encrypted on the device (AES-256-GCM, with a key derived from the
+passphrase by PBKDF2-SHA-256, 1,000,000 rounds). If two devices change the same
+recipe, the newest edit wins.
+
+**First-time setup, on one device only:**
+
+1. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new)
+   limited to `jsnitkov/ten-forward-data`, with Contents set to "Read and
+   write" and nothing else.
+2. In Ten-Forward, paste the token and choose a passphrase. Save the passphrase
+   in a password manager.
+
+Every other device needs only the passphrase.
+
+**Good to know:**
+
+- The files are public, so the passphrase is the only protection. Use a long
+  random one. It can't be recovered or changed in the app.
+- Git keeps history, so old encrypted versions stay in the repo.
+- When the token expires, recipes still load but saving stops. Create a new
+  token and use Menu, Replace GitHub token. Other devices pick it up.
+- A signed-in device keeps an unencrypted copy for offline use. "Sign out of
+  this device" removes it.
+- Backup files are not encrypted. The `backups/` folder here is git-ignored.
+
+## Cook mode notes
+
+- Keeping the screen on needs HTTPS and iOS 16.4 or later, or iOS 18.4 or later
+  for the home-screen app.
+- Amounts and times written inside names and steps don't rescale, and neither
+  do amounts that aren't numbers ("a pinch").
+
+## Running it on a Mac for development
 
 ```bash
 python3 -m http.server 8010 --bind 127.0.0.1
 ```
 
-Then open http://localhost:8010.
+Then open http://localhost:8010. It talks to the real recipe repo if you sign in.
 
 `version.json` is filled in by GitHub Pages when it deploys. Anywhere else the
-Backup screen says "local copy".
+menu says "local copy".
