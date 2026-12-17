@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Ten-Forward</title>
+
+<!-- iOS home-screen app behavior -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Ten-Forward" />
+<meta name="theme-color" content="#14101c" />
+
+<style>
+  :root{
+    --bg:#14101c;
+    --card:#211a2d;
+    --card-hi:#2e253e;
+    --line:#40344f;
+    --text:#f6efe6;
+    --muted:#b3a5bd;
+    --amber:#ffab4a;
+    --amber-press:#e08f2f;
+    --on-amber:#241503;
+    --lilac:#c3a5f0;
+    --danger:#ff8078;
+    --ok:#7fdcae;
+    --radius:16px;
+    --top:env(safe-area-inset-top);
+    --bottom:env(safe-area-inset-bottom);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  [hidden]{display:none !important;}
+  html{background:var(--bg);-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;min-height:100vh;background:var(--bg);color:var(--text);
+    font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  h1,h2,h3{font-family:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;line-height:1.15;margin:0;}
+  button,input,textarea{font:inherit;color:inherit;}
+  button{cursor:pointer;touch-action:manipulation;}
+  :focus-visible{outline:3px solid var(--lilac);outline-offset:2px;}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 18px calc(110px + var(--bottom));}
+  .narrow{max-width:720px;}
+
+  .bar{
+    position:sticky;top:0;z-index:5;background:var(--bg);
+    display:flex;align-items:center;gap:10px;
+    padding:calc(14px + var(--top)) 0 12px;
+  }
+  .bar .grow{flex:1;min-width:0;}
+  .brand{display:flex;align-items:stretch;gap:10px;}
+  .brand::before{content:"";width:26px;border-radius:14px 0 0 14px;background:var(--amber);}
+  .brand h1{font-size:27px;padding:3px 0;}
+
+  .btn{
+    min-height:48px;padding:10px 18px;border-radius:24px;border:1px solid var(--line);
+    background:var(--card);font-weight:600;
+  }
+  .btn:active{background:var(--card-hi);}
+  .btn.primary{background:var(--amber);border-color:var(--amber);color:var(--on-amber);}
+  .btn.primary:active{background:var(--amber-press);}
+  .btn.del{background:none;color:var(--danger);border-color:#6b3540;}
+  .btn.wide{display:block;width:100%;}
+  .icon{width:48px;padding:0;font-size:22px;line-height:1;}
+
+  input[type=text],input[type=search],textarea{
+    width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+    background:var(--card);min-height:48px;-webkit-appearance:none;appearance:none;
+  }
+  textarea{resize:vertical;line-height:1.5;display:block;}
+  ::placeholder{color:#8c7e98;}
+  .hint{color:var(--muted);font-size:14px;margin:6px 0 0;}
+  .err{color:var(--danger);font-weight:600;margin:14px 0 0;}
+
+  /* Recipe list */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px;margin-top:16px;}
+  .tile{
+    padding:0;text-align:left;overflow:hidden;border-radius:var(--radius);
+    border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;
+  }
+  .tile:active{background:var(--card-hi);}
+  .tile .pic{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;background:var(--card-hi);}
+  .nopic{display:flex;align-items:center;justify-content:center;font:700 52px ui-rounded,"SF Pro Rounded",sans-serif;color:var(--lilac);}
+  .tile .cap{padding:13px 15px 15px;font-size:19px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;}
+  .empty{text-align:center;color:var(--muted);padding:70px 20px;}
+  .empty h2{color:var(--text);font-size:23px;margin-bottom:8px;}
+  .fab{
+    position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(22px + var(--bottom));
+    min-height:58px;padding:0 26px;border-radius:29px;font-size:18px;z-index:6;
+    box-shadow:0 8px 24px rgba(0,0,0,.5);
+  }
+
+  /* Recipe page */
+  .hero{width:100%;max-height:420px;aspect-ratio:3/2;object-fit:cover;border-radius:var(--radius);display:block;margin-bottom:20px;}
+  .title{font-size:32px;overflow-wrap:anywhere;}
+  .sect{font-size:20px;color:var(--amber);margin:30px 0 8px;}
+  .ing{list-style:none;margin:0;padding:0;}
+  .ing li{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;overflow-wrap:anywhere;}
+  .amt{font-weight:700;flex:0 0 98px;font-variant-numeric:tabular-nums;}
+  .ing .what{flex:1;min-width:0;}
+  .tag{color:var(--lilac);font-size:14px;display:block;}
+  .steps{margin:0;padding-left:1.6em;}
+  .steps li{padding:7px 0 7px 4px;overflow-wrap:anywhere;}
+  .steps li::marker{color:var(--amber);font-weight:700;}
+  .notes{white-space:pre-wrap;margin:0;overflow-wrap:anywhere;}
+  .actions{margin-top:18px;}
+
+  /* Editor */
+  .field{display:block;font-weight:600;margin:24px 0 8px;}
+  .photo-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;}
+  .edit-ing{border:1px solid var(--line);border-radius:var(--radius);padding:10px;margin-bottom:10px;}
+  .edit-ing.on{border-color:var(--lilac);}
+  .edit-ing .fields{display:grid;grid-template-columns:92px 92px minmax(0,1fr) 44px;gap:8px;}
+  .edit-ing input[type=text]{padding:10px;}
+  @media (max-width:560px){
+    .edit-ing .fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;}
+    .edit-ing .iname{grid-row:2;grid-column:1 / -1;}
+  }
+  .edit-ing .rm{border:0;background:none;color:var(--muted);font-size:24px;min-height:48px;}
+  .switch{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:4px;color:var(--muted);font-size:15px;cursor:pointer;}
+  .switch input{
+    -webkit-appearance:none;appearance:none;flex:none;width:48px;height:28px;margin:0;border-radius:14px;
+    background:var(--line);position:relative;cursor:pointer;
+  }
+  .switch input::after{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;border-radius:50%;background:#fff;transition:transform .15s;}
+  .switch input:checked{background:var(--lilac);}
+  .switch input:checked::after{transform:translateX(20px);}
+  .on .switch{color:var(--text);}
+
+  /* Cook mode */
+  .cook{font-size:20px;}
+  .cook .bar h1{font-size:23px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .awake{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:7px;}
+  .awake::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--danger);flex:none;}
+  .awake.ok::before{background:var(--ok);}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 36px;}
+  .cook .sect{margin-top:20px;}
+  .adjust{background:var(--card-hi);border-radius:var(--radius);padding:16px;margin-top:12px;}
+  .adjust .name{font-weight:700;overflow-wrap:anywhere;}
+  .dial{display:flex;align-items:center;gap:10px;margin:12px 0 10px;}
+  .dial .btn{flex:none;width:62px;height:62px;border-radius:31px;font-size:30px;line-height:1;padding:0;}
+  .dial label{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:center;gap:8px;font-size:20px;}
+  .dial input{
+    width:4.2ch;min-width:0;box-sizing:content-box;padding:4px 6px;text-align:center;font-size:36px;font-weight:700;
+    font-variant-numeric:tabular-nums;background:none;border:0;border-bottom:2px solid var(--lilac);border-radius:0;
+  }
+  .scale{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:16px;color:var(--muted);min-height:44px;}
+  .link{border:0;background:none;color:var(--lilac);font-weight:600;min-height:44px;padding:0 6px;}
+  .check{
+    width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;
+    padding:13px 2px;display:flex;gap:13px;align-items:flex-start;min-height:56px;
+  }
+  .check .box{
+    flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--lilac);margin-top:1px;
+    display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;
+  }
+  .check .what{flex:1;min-width:0;overflow-wrap:anywhere;}
+  .check .amt{flex-basis:108px;}
+  .check .amt.scaled{color:var(--amber);}
+  .check[aria-pressed=true]{color:#8f829b;}
+  .check[aria-pressed=true] .what{text-decoration:line-through;}
+  .check[aria-pressed=true] .amt{color:inherit;}
+  .check[aria-pressed=true] .box{background:var(--lilac);color:var(--bg);}
+  .caution{border-left:4px solid var(--amber);padding:4px 0 4px 14px;font-size:16px;margin:12px 0 6px;}
+  @media (min-width:760px){
+    .cols{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start;}
+    .cook{font-size:22px;}
+  }
+
+  /* Backup sheet */
+  dialog{
+    width:100%;max-width:560px;margin:auto auto 0;border:0;border-top:1px solid var(--line);
+    background:var(--card);color:var(--text);border-radius:22px 22px 0 0;
+    padding:22px 20px calc(22px + var(--bottom));
+  }
+  dialog::backdrop{background:rgba(0,0,0,.6);}
+  dialog .btn{margin-top:12px;background:var(--card-hi);}
+  dialog .btn.primary{background:var(--amber);}
+  .version{text-align:center;color:var(--muted);font-size:13px;margin:18px 0 0;}
+  @media (min-width:640px){dialog{margin:auto;border-radius:22px;border:1px solid var(--line);}}
+  @media (prefers-reduced-motion:reduce){*{transition:none !important;}}
+</style>
+</head>
+<body>
+  <main id="app"></main>
+
+  <dialog id="backup" aria-labelledby="backupTitle">
+    <h2 id="backupTitle">Backup</h2>
+    <p>Your recipes and photos are stored only on this device. Export a backup file now and then, and keep it somewhere safe.</p>
+    <button class="btn primary wide" id="exportBtn">Export backup</button>
+    <button class="btn wide" id="importBtn">Restore from backup</button>
+    <button class="btn wide" id="closeBtn">Close</button>
+    <p class="version" id="version">Ten-Forward · local copy</p>
+  </dialog>
+  <input type="file" id="backupFile" accept="application/json,.json" hidden />
+  <input type="file" id="photoFile" accept="image/*" hidden />
+
+<script>
+(function(){
+  "use strict";
+
+  var app = document.getElementById("app");
+  var recipes = [];
+
+  // ---- Small helpers ----
+  function $(id){ return document.getElementById(id); }
+  // Builds an element. Text always goes in as text nodes, never as HTML.
+  function h(tag, props){
+    var n = document.createElement(tag);
+    Object.keys(props || {}).forEach(function(k){
+      var v = props[k];
+      if(k.slice(0,2) === "on") n.addEventListener(k.slice(2), v);
+      else if(k in n && k !== "list") n[k] = v;
+      else n.setAttribute(k, v);
+    });
+    for(var i = 2; i < arguments.length; i++){
+      [].concat(arguments[i]).forEach(function(c){
+        if(c != null && c !== false) n.append(c);
+      });
+    }
+    return n;
+  }
+  function show(){
+    app.replaceChildren.apply(app, arguments);
+    window.scrollTo(0, 0);
+  }
+  function uid(){ return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function plural(n, word){ return n + " " + word + (n === 1 ? "" : "s"); }
+  function find(id){ return recipes.find(function(r){ return r.id === id; }); }
+
+  // ---- Storage: IndexedDB, because photos don't fit in localStorage ----
+  var db;
+  function openDb(){
+    return new Promise(function(ok, fail){
+      var q = indexedDB.open("ten-forward", 1);
+      q.onupgradeneeded = function(){ q.result.createObjectStore("recipes", {keyPath:"id"}); };
+      q.onsuccess = function(){ db = q.result; ok(); };
+      q.onerror = function(){ fail(q.error); };
+    });
+  }
+  function loadAll(){
+    return new Promise(function(ok, fail){
+      var q = db.transaction("recipes").objectStore("recipes").getAll();
+      q.onsuccess = function(){ ok(q.result); };
+      q.onerror = function(){ fail(q.error); };
+    });
+  }
+  // Everything fn does lands together or not at all.
+  function write(fn){
+    return new Promise(function(ok, fail){
+      var t = db.transaction("recipes", "readwrite");
+      t.oncomplete = function(){ ok(); };
+      t.onabort = t.onerror = function(){ fail(t.error); };
+      fn(t.objectStore("recipes"));
+    });
+  }
+  function saveFailed(){ alert("Couldn't save. This device's storage may be full or restricted."); }
+
+  // Coerce imported or stored records into valid recipes; drop nameless ones.
+  function clean(list){
+    var seen = {};
+    function str(v){ return v == null ? "" : String(v).trim(); }
+    function arr(v){ return Array.isArray(v) ? v : []; }
+    return list.map(function(r){
+      r = r || {};
+      var id = str(r.id);
+      if(!id || seen[id]) id = uid();
+      seen[id] = true;
+      var hasAdj = false;
+      return {
+        id: id,
+        name: str(r.name),
+        photo: /^data:image\/(jpeg|png|webp);base64,/.test(r.photo) ? r.photo : "",
+        ingredients: arr(r.ingredients).map(function(i){
+          i = i || {};
+          var adj = i.adjustable === true && !hasAdj && single(i.amount) > 0;
+          if(adj) hasAdj = true;
+          return { amount:str(i.amount), unit:str(i.unit), name:str(i.name), adjustable:adj };
+        }).filter(function(i){ return i.name; }),
+        steps: arr(r.steps).map(str).filter(Boolean),
+        notes: str(r.notes)
+      };
+    }).filter(function(r){ return r.name; });
+  }
+
+  // ---- Amounts: "2", "1.5", "1 1/2", "1½", and ranges like "2-3" ----
+  var GLYPH = {"¼":"1/4","½":"1/2","¾":"3/4","⅓":"1/3","⅔":"2/3","⅛":"1/8","⅜":"3/8","⅝":"5/8","⅞":"7/8"};
+  var FRACTIONS = [[0,""],[1/8,"⅛"],[1/4,"¼"],[1/3,"⅓"],[3/8,"⅜"],[1/2,"½"],[5/8,"⅝"],[2/3,"⅔"],[3/4,"¾"],[7/8,"⅞"],[1,""]];
+  var DECIMAL_UNIT = /^(g|grams?|kg|kilos?|kilograms?|mg|ml|l|liters?|litres?|lbs?|pounds?|oz|ounces?)\.?$/i;
+
+  // One number, or NaN.
+  function single(text){
+    var s = String(text == null ? "" : text).replace(/[¼½¾⅓⅔⅛⅜⅝⅞]/g, function(c){ return " " + GLYPH[c]; })
+      .replace(",", ".").trim();
+    var m = /^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/.exec(s);
+    if(m) return +m[3] ? (+(m[1] || 0)) + m[2] / m[3] : NaN;
+    return /^(\d+\.?\d*|\.\d+)$/.test(s) ? parseFloat(s) : NaN;
+  }
+  function trim(n, places){ return String(+n.toFixed(places)); }
+  function pretty(n, unit){
+    if(DECIMAL_UNIT.test(unit)) return trim(n, n >= 20 ? 0 : n >= 1 ? 2 : 3);
+    if(n < 1/16) return trim(n, 3);
+    if(n >= 20) return trim(n, 0);
+    var whole = Math.floor(n), rest = n - whole, best = FRACTIONS[0];
+    FRACTIONS.forEach(function(f){ if(Math.abs(f[0] - rest) < Math.abs(best[0] - rest)) best = f; });
+    if(best[0] === 1){ whole++; }
+    return (whole || "") + best[1];
+  }
+  // Amounts that aren't numbers ("a pinch") come back unchanged.
+  function scaleAmount(text, ratio, unit){
+    if(Math.abs(ratio - 1) < 1e-9) return text;
+    var parts = text.split(/\s*(?:-|–|\bto\b)\s*/), nums = parts.map(single);
+    if(parts.length > 2 || nums.some(isNaN)) return text;
+    return nums.map(function(n){ return pretty(n * ratio, unit); }).join("–");
+  }
+  function nudge(unit, base){
+    if(/^(g|grams?|ml)\.?$/i.test(unit)) return base >= 500 ? 50 : 10;
+    if(/^(kg|kilos?|kilograms?)\.?$/i.test(unit)) return 0.1;
+    if(/^(lbs?|pounds?)\.?$/i.test(unit)) return 0.25;
+    return 1;
+  }
+
+  // ---- Recipe list ----
+  var query = "";
+  function picture(r, cls){
+    return r.photo ? h("img", {className:cls, src:r.photo, alt:""})
+                   : h("div", {className:cls + " nopic", "aria-hidden":"true"}, r.name.charAt(0).toUpperCase());
+  }
+  function viewList(){
+    var grid = h("div", {className:"grid"});
+    var none = h("p", {className:"empty"}, "No recipes match that search.");
+    function fill(){
+      var q = query.trim().toLowerCase();
+      var hits = recipes.filter(function(r){
+        return !q || r.name.toLowerCase().includes(q) ||
+          r.ingredients.some(function(i){ return i.name.toLowerCase().includes(q); });
+      }).sort(function(a, b){ return a.name.localeCompare(b.name, undefined, {sensitivity:"base"}); });
+      grid.replaceChildren.apply(grid, hits.map(function(r){
+        return h("button", {className:"tile", onclick:function(){ viewRecipe(r.id); }},
+          picture(r, "pic"), h("span", {className:"cap"}, r.name));
+      }));
+      none.hidden = !recipes.length || hits.length > 0;
+    }
+    fill();
+    show(h("div", {className:"wrap"},
+      h("div", {className:"bar"},
+        h("div", {className:"brand grow"}, h("h1", {}, "Ten-Forward")),
+        h("button", {className:"btn", onclick:function(){ $("backup").showModal(); }}, "Backup")),
+      recipes.length > 0 && h("input", {type:"search", value:query, placeholder:"Search recipes or ingredients",
+        "aria-label":"Search recipes or ingredients", oninput:function(e){ query = e.target.value; fill(); }}),
+      grid, none,
+      !recipes.length && h("div", {className:"empty"}, h("h2", {}, "No recipes yet"),
+        "Add your first one, or restore a backup."),
+      h("button", {className:"btn primary fab", onclick:function(){ viewEdit(null); }}, "Add recipe")));
+  }
+
+  // ---- Recipe page ----
+  function viewRecipe(id){
+    var r = find(id);
+    if(!r) return viewList();
+    show(h("div", {className:"wrap narrow"},
+      h("div", {className:"bar"},
+        h("button", {className:"btn", onclick:viewList}, "‹ Recipes"),
+        h("span", {className:"grow"}),
+        h("button", {className:"btn", onclick:function(){ viewEdit(r); }}, "Edit")),
+      r.photo && h("img", {className:"hero", src:r.photo, alt:"Photo of " + r.name}),
+      h("h1", {className:"title"}, r.name),
+      h("div", {className:"actions"},
+        h("button", {className:"btn primary wide", onclick:function(){ startCook(r); }}, "Start cooking")),
+      r.ingredients.length > 0 && [h("h2", {className:"sect"}, "Ingredients"),
+        h("ul", {className:"ing"}, r.ingredients.map(function(i){
+          return h("li", {}, h("span", {className:"amt"}, (i.amount + " " + i.unit).trim()),
+            h("span", {className:"what"}, i.name,
+              i.adjustable && h("span", {className:"tag"}, "Adjustable in Cook mode")));
+        }))],
+      r.steps.length > 0 && [h("h2", {className:"sect"}, "Steps"),
+        h("ol", {className:"steps"}, r.steps.map(function(s){ return h("li", {}, s); }))],
+      r.notes && [h("h2", {className:"sect"}, "Notes"), h("p", {className:"notes"}, r.notes)]));
+  }
+
+  // ---- Editor ----
+  var onPhoto = null;
+  function viewEdit(r){
+    var photo = r ? r.photo : "", rows = [];
+    var name = h("input", {type:"text", id:"fName", value:r ? r.name : "", placeholder:"Smoked pork shoulder", autocomplete:"off"});
+    var steps = h("textarea", {id:"fSteps", rows:8, value:r ? r.steps.join("\n") : "", placeholder:"Rub the pork with salt.\nSmoke at 225°F."});
+    var notes = h("textarea", {id:"fNotes", rows:3, value:r ? r.notes : ""});
+    var err = h("p", {className:"err", role:"alert", hidden:true});
+    var pic = h("img", {className:"hero", alt:"Recipe photo"});
+    var pick = h("button", {className:"btn", onclick:function(){ $("photoFile").click(); }});
+    var drop = h("button", {className:"btn", onclick:function(){ photo = ""; drawPhoto(); }}, "Remove photo");
+    var list = h("div");
+
+    function drawPhoto(){
+      pic.hidden = drop.hidden = !photo;
+      if(photo) pic.src = photo; else pic.removeAttribute("src");
+      pick.textContent = photo ? "Change photo" : "Add photo";
+    }
+    onPhoto = function(file){
+      pick.disabled = true;
+      shrink(file).then(function(url){ photo = url; }, function(){ alert("Couldn't read that picture. Try a different one."); })
+        .then(function(){ pick.disabled = false; drawPhoto(); });
+    };
+
+    function addRow(i){
+      var row = {};
+      row.amount = h("input", {type:"text", value:i.amount, placeholder:"Amount", "aria-label":"Amount", autocomplete:"off"});
+      row.unit = h("input", {type:"text", value:i.unit, placeholder:"Unit", "aria-label":"Unit", autocomplete:"off", autocapitalize:"none"});
+      row.name = h("input", {type:"text", className:"iname", value:i.name, placeholder:"Ingredient", "aria-label":"Ingredient", autocomplete:"off"});
+      row.adj = h("input", {type:"checkbox", checked:i.adjustable, onchange:function(){
+        // One ingredient drives the scaling, so turning one on turns the rest off.
+        if(row.adj.checked) rows.forEach(function(o){ if(o !== row) o.adj.checked = false; });
+        mark();
+      }});
+      row.box = h("div", {className:"edit-ing"},
+        h("div", {className:"fields"}, row.amount, row.unit, row.name,
+          h("button", {className:"rm", "aria-label":"Remove ingredient", onclick:function(){
+            rows.splice(rows.indexOf(row), 1); row.box.remove();
+          }}, "×")),
+        h("label", {className:"switch"}, row.adj, "Adjust this in Cook mode"));
+      rows.push(row); list.append(row.box);
+      return row;
+    }
+    function mark(){ rows.forEach(function(o){ o.box.classList.toggle("on", o.adj.checked); }); }
+    (r && r.ingredients.length ? r.ingredients : [{amount:"", unit:"", name:"", adjustable:false}]).forEach(addRow);
+    mark(); drawPhoto();
+
+    function read(){
+      return { id:r ? r.id : "", name:name.value.trim(), photo:photo, notes:notes.value.trim(),
+        steps:steps.value.split("\n").map(function(s){ return s.trim(); }).filter(Boolean),
+        ingredients:rows.map(function(o){
+          return { amount:o.amount.value.trim(), unit:o.unit.value.trim(), name:o.name.value.trim(), adjustable:o.adj.checked };
+        }) };
+    }
+    var before = JSON.stringify(read());
+    function leave(){ onPhoto = null; if(r) viewRecipe(r.id); else viewList(); }
+    function fail(msg, field){ err.textContent = msg; err.hidden = false; field.focus(); }
+
+    function save(){
+      var next = read();
+      if(!next.name) return fail("Give the recipe a name.", name);
+      for(var n = 0; n < rows.length; n++){
+        var i = next.ingredients[n];
+        if(!i.name && (i.amount || i.unit || i.adjustable)) return fail("Name this ingredient, or remove it.", rows[n].name);
+        if(i.adjustable && !(single(i.amount) > 0))
+          return fail("An adjustable ingredient needs a single number as its amount, like 4 or 4.5.", rows[n].amount);
+      }
+      next.ingredients = next.ingredients.filter(function(i){ return i.name; });
+      next.id = next.id || uid();
+      write(function(s){ s.put(next); }).then(function(){
+        recipes = recipes.filter(function(x){ return x.id !== next.id; }).concat(next);
+        // Ask the browser not to clear this under storage pressure.
+        if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
+        onPhoto = null; viewRecipe(next.id);
+      }, saveFailed);
+    }
+    function remove(){
+      if(!confirm('Delete "' + r.name + '"? This can\'t be undone.')) return;
+      write(function(s){ s.delete(r.id); }).then(function(){
+        recipes = recipes.filter(function(x){ return x.id !== r.id; });
+        onPhoto = null; viewList();
+      }, saveFailed);
+    }
+
+    show(h("div", {className:"wrap narrow"},
+      h("div", {className:"bar"},
+        h("button", {className:"btn", onclick:function(){
+          if(JSON.stringify(read()) === before || confirm("Discard your changes?")) leave();
+        }}, "Cancel"),
+        h("span", {className:"grow"}),
+        h("button", {className:"btn primary", onclick:save}, "Save")),
+      h("h1", {className:"title"}, r ? "Edit recipe" : "New recipe"),
+      h("label", {className:"field", htmlFor:"fName"}, "Name"), name,
+      h("div", {className:"field"}, "Photo"), pic, h("div", {className:"photo-row"}, pick, drop),
+      h("div", {className:"field"}, "Ingredients"),
+      h("p", {className:"hint", style:"margin:0 0 10px"}, "Turn on “Adjust this in Cook mode” for the meat. Changing its weight while you cook rescales everything else."),
+      list,
+      h("button", {className:"btn", onclick:function(){
+        addRow({amount:"", unit:"", name:"", adjustable:false}).amount.focus();
+      }}, "Add ingredient"),
+      h("label", {className:"field", htmlFor:"fSteps"}, "Steps"), steps,
+      h("p", {className:"hint"}, "One step per line."),
+      h("label", {className:"field", htmlFor:"fNotes"}, "Notes"), notes,
+      err,
+      h("div", {className:"actions"}, h("button", {className:"btn primary wide", onclick:save}, "Save recipe")),
+      r && h("div", {className:"actions"}, h("button", {className:"btn del wide", onclick:remove}, "Delete recipe"))));
+  }
+
+  // Camera photos are several MB each; 1400px is plenty for an iPad.
+  function shrink(file){
+    return new Promise(function(ok, fail){
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function(){
+        var k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        var x = c.getContext("2d");
+        x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+        x.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(c.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); fail(); };
+      img.src = url;
+    });
+  }
+
+  // ---- Keeping the screen on ----
+  var wakeWanted = false, wakeLock = null, wakePending = false;
+  function showWake(){
+    var n = $("awake");
+    if(!n) return;
+    n.className = "awake" + (wakeLock ? " ok" : "");
+    n.textContent = wakeLock ? "Screen stays on"
+      : !navigator.wakeLock ? (window.isSecureContext ? "This browser can't keep the screen on" : "Screen may sleep: needs an https address")
+      : "Screen may sleep. Tap anywhere to keep it on";
+  }
+  // iOS drops the lock whenever the app is hidden and may refuse one without a
+  // tap, so this runs again on return and on every tap in Cook mode.
+  function keepAwake(){
+    if(!wakeWanted || wakeLock || wakePending || !navigator.wakeLock || document.visibilityState !== "visible") return showWake();
+    wakePending = true;
+    navigator.wakeLock.request("screen").then(function(l){
+      if(!wakeWanted) return l.release();
+      wakeLock = l;
+      l.addEventListener("release", function(){ if(wakeLock === l) wakeLock = null; showWake(); });
+    }).catch(function(){}).then(function(){ wakePending = false; showWake(); });
+  }
+  function allowSleep(){
+    wakeWanted = false;
+    if(wakeLock) wakeLock.release().catch(function(){});
+    wakeLock = null;
+  }
+  document.addEventListener("visibilitychange", keepAwake);
+  document.addEventListener("click", function(){ if(wakeWanted) keepAwake(); });
+
+  // ---- Cook mode ----
+  // Progress is remembered so a reload mid-recipe doesn't lose your place.
+  var COOK = "ten-forward-cooking";
+  function saveCook(c){ try { localStorage.setItem(COOK, JSON.stringify(c)); } catch(e){} }
+  function startCook(r){
+    var c = { id:r.id, target:null, ing:[], steps:[], at:Date.now() };
+    saveCook(c); viewCook(r, c);
+  }
+  function resumeCook(){
+    try {
+      var c = JSON.parse(localStorage.getItem(COOK)), r = c && find(c.id);
+      if(r && Date.now() - c.at < 12 * 3600e3 && Array.isArray(c.ing) && Array.isArray(c.steps)){ viewCook(r, c); return true; }
+    } catch(e){}
+    return false;
+  }
+
+  function viewCook(r, c){
+    var adj = r.ingredients.find(function(i){ return i.adjustable; });
+    var base = adj ? single(adj.amount) : 1;
+    var target = adj && c.target > 0 ? c.target : base;
+    var amounts = [];
+
+    function checkItem(kind, n, label, body){
+      var box = h("span", {className:"box", "aria-hidden":"true"});
+      var b = h("button", {className:"check", onclick:function(){
+        var at = c[kind].indexOf(n);
+        if(at < 0) c[kind].push(n); else c[kind].splice(at, 1);
+        saveCook(c); draw();
+      }}, box, body);
+      function draw(){
+        var on = c[kind].includes(n);
+        b.setAttribute("aria-pressed", on);
+        box.textContent = on ? "✓" : label;
+      }
+      draw();
+      return b;
+    }
+
+    var input, scaleText, reset, caution = h("p", {className:"caution"},
+      "Amounts and times written in the steps don’t change. Check the meat’s temperature to know when it’s done.");
+    function apply(){
+      var ratio = target / base, changed = Math.abs(ratio - 1) > 1e-9;
+      amounts.forEach(function(a){
+        var next = scaleAmount(a.i.amount, ratio, a.i.unit);
+        a.n.textContent = (next + " " + a.i.unit).trim();
+        a.n.classList.toggle("scaled", next !== a.i.amount);
+      });
+      caution.hidden = !changed;
+      if(!adj) return;
+      scaleText.textContent = "Recipe is for " + (adj.amount + " " + adj.unit).trim() + (changed ? ", now ×" + trim(ratio, 2) : "");
+      reset.hidden = !changed;
+      c.target = changed ? target : null;
+      saveCook(c);
+    }
+    function setTarget(v){ target = +v.toFixed(3); input.value = trim(target, 3); apply(); }
+
+    var panel = null;
+    if(adj){
+      var inc = nudge(adj.unit, base);
+      input = h("input", {type:"text", inputMode:"decimal", value:trim(target, 3), "aria-label":adj.name + " amount", autocomplete:"off",
+        onfocus:function(){ input.select(); },
+        oninput:function(){ var v = single(input.value); if(v > 0){ target = v; apply(); } },
+        onblur:function(){ input.value = trim(target, 3); },
+        onkeydown:function(e){ if(e.key === "Enter") input.blur(); }});
+      scaleText = h("span", {"aria-live":"polite"});
+      reset = h("button", {className:"link", onclick:function(){ setTarget(base); }}, "Reset");
+      panel = h("div", {className:"adjust"},
+        h("div", {className:"name"}, adj.name),
+        h("div", {className:"dial"},
+          h("button", {className:"btn", "aria-label":"Less", onclick:function(){ if(target - inc > 1e-9) setTarget(target - inc); }}, "−"),
+          h("label", {}, input, adj.unit),
+          h("button", {className:"btn", "aria-label":"More", onclick:function(){ setTarget(target + inc); }}, "+")),
+        h("div", {className:"scale"}, scaleText, reset));
+    }
+
+    var ings = r.ingredients.map(function(i, n){
+      if(i === adj) return null;
+      var a = h("span", {className:"amt"});
+      amounts.push({i:i, n:a});
+      return checkItem("ing", n, "", [a, h("span", {className:"what"}, i.name)]);
+    });
+
+    show(h("div", {className:"wrap cook"},
+      h("div", {className:"bar"},
+        h("div", {className:"grow"}, h("h1", {}, r.name), h("div", {id:"awake", className:"awake", role:"status"})),
+        h("button", {className:"btn", onclick:function(e){
+          e.stopPropagation(); allowSleep(); localStorage.removeItem(COOK); viewRecipe(r.id);
+        }}, "Done")),
+      h("div", {className:"cols"},
+        h("section", {}, panel, ings.some(Boolean) && h("h2", {className:"sect"}, "Ingredients"), ings),
+        h("section", {}, r.steps.length > 0 && h("h2", {className:"sect"}, "Steps"), caution,
+          r.steps.map(function(s, n){ return checkItem("steps", n, String(n + 1), h("span", {className:"what"}, s)); }),
+          r.notes && [h("h2", {className:"sect"}, "Notes"), h("p", {className:"notes"}, r.notes)]))));
+    apply();
+    wakeWanted = true; keepAwake();
+  }
+
+  // ---- Backup and restore ----
+  function exportBackup(){
+    if(!recipes.length) return alert("There are no recipes to back up yet.");
+    var json = JSON.stringify({ app:"ten-forward", version:1, exportedAt:new Date().toISOString(), recipes:recipes });
+    var d = new Date(), two = function(n){ return String(n).padStart(2, "0"); };
+    var filename = "ten-forward-backup-" + d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + ".json";
+    var file = new File([json], filename, {type:"application/json"});
+    // Phones and iPads get the share sheet (Save to Files, AirDrop...), since
+    // home-screen apps on iOS handle downloads poorly.
+    if(matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({files:[file]})){
+      navigator.share({files:[file]}).catch(function(e){ if(e.name !== "AbortError") download(file); });
+    } else download(file);
+  }
+  function download(file){
+    var url = URL.createObjectURL(file), a = h("a", {href:url, download:file.name});
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+  }
+  function restoreBackup(file){
+    file.text().then(function(text){
+      var p;
+      try { p = JSON.parse(text); } catch(e){}
+      if(!p || p.app !== "ten-forward" || !Array.isArray(p.recipes))
+        return alert("That doesn't look like a Ten-Forward backup file.");
+      var next = clean(p.recipes);
+      if(!next.length) return alert("That backup has no recipes in it, so nothing was changed.");
+      if(recipes.length && !confirm("Replace the " + plural(recipes.length, "recipe") + " on this device with " +
+          plural(next.length, "recipe") + " from the backup?")) return;
+      return write(function(s){ s.clear(); next.forEach(function(r){ s.put(r); }); }).then(function(){
+        recipes = next; query = ""; $("backup").close(); viewList();
+      }, saveFailed);
+    }, function(){ alert("Couldn't read that file."); });
+  }
+  function onFile(id, fn){
+    $(id).addEventListener("change", function(e){
+      var f = e.target.files[0];
+      if(f) fn(f);
+      e.target.value = "";
+    });
+  }
+  $("exportBtn").addEventListener("click", exportBackup);
+  $("importBtn").addEventListener("click", function(){ $("backupFile").click(); });
+  $("closeBtn").addEventListener("click", function(){ $("backup").close(); });
+  $("backup").addEventListener("click", function(e){ if(e.target === $("backup")) $("backup").close(); });
+  onFile("backupFile", restoreBackup);
+  onFile("photoFile", function(f){ if(onPhoto) onPhoto(f); });
+
+  // ---- Version label: version.json is filled in by GitHub Pages at deploy ----
+  fetch("version.json").then(function(r){ return r.json(); }).then(function(v){
+    if(/^[0-9a-f]{7,}$/.test(v.rev)) $("version").textContent = "Ten-Forward · " + v.rev.slice(0, 7) + " · " + v.built;
+  }).catch(function(){});
+
+  // ---- Home-screen icon, drawn here so there are no image files ----
+  (function(){
+    var c = document.createElement("canvas"); c.width = c.height = 180;
+    var x = c.getContext("2d");
+    if(!x) return;
+    x.fillStyle = "#14101c"; x.fillRect(0, 0, 180, 180);
+    x.fillStyle = "#ffab4a";
+    x.beginPath(); x.moveTo(62, 34); x.arc(62, 62, 28, -Math.PI/2, Math.PI, true); x.lineTo(34, 146); x.lineTo(54, 146); x.lineTo(54, 34); x.fill();
+    x.font = "bold 78px -apple-system,sans-serif"; x.textBaseline = "middle"; x.fillText("10", 62, 92);
+    ["apple-touch-icon", "icon"].forEach(function(rel){
+      document.head.append(h("link", {rel:rel, href:c.toDataURL("image/png")}));
+    });
+  })();
+
+  openDb().then(loadAll).then(function(all){
+    recipes = clean(all);
+    if(!resumeCook()) viewList();
+  }).catch(function(){
+    show(h("div", {className:"empty"}, h("h2", {}, "Couldn’t open your recipes"),
+      "This browser is blocking on-device storage. Private Browsing can cause this."));
+  });
+})();
+</script>
+</body>
+</html>
