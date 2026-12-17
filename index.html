@@ -692,13 +692,36 @@
     var target = adj && c.target > 0 ? c.target : base;
     var amounts = [];
 
+    // Checking something off brings the next one up under the title.
+    var rows = {ing:[], steps:[]}, moving;
+    function moveOn(kind, done){
+      function left(k){ return rows[k].filter(function(o){ return !c[k].includes(o.n); }); }
+      // Ingredients get ticked in any order, so never scroll past one that's left.
+      var next = kind === "ing" ? left("ing")[0] || left("steps")[0]
+        : left("steps").find(function(o){ return o.n > done.n; });
+      if(!next || !next.b.isConnected) return;
+      var top = document.querySelector(".bar").offsetHeight + 12, at = next.b.getBoundingClientRect().top;
+      var sameList = rows[kind].includes(next);
+      // Side by side, stay put while the next one is easy to see, so the other column does too.
+      if(sameList && matchMedia("(min-width:760px)").matches && at > top && at < innerHeight * .6) return;
+      // Keep a short row just ticked in view, in case it was a mistake.
+      if(sameList && done.b.nextElementSibling === next.b && done.b.offsetHeight < 100) top += done.b.offsetHeight;
+      var by = at - top;
+      if(sameList && by < 0) return;
+      scrollBy({top:by, behavior:matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
+    }
+
     function checkItem(kind, n, label, body){
       var box = h("span", {className:"box", "aria-hidden":"true"});
       var b = h("button", {className:"check", onclick:function(){
         var at = c[kind].indexOf(n);
         if(at < 0) c[kind].push(n); else c[kind].splice(at, 1);
         saveCook(c); draw();
+        clearTimeout(moving);
+        if(at < 0) moving = setTimeout(moveOn, 250, kind, row);
       }}, box, body);
+      var row = {n:n, b:b};
+      rows[kind].push(row);
       function draw(){
         var on = c[kind].includes(n);
         b.setAttribute("aria-pressed", on);

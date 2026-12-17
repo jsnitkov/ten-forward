@@ -8,7 +8,8 @@ is Plus Jakarta Sans, kept in `fonts/` with its license.
 ## What it does
 
 - **Recipes** with a photo, ingredients, steps and notes, plus search.
-- **Cook mode** shows large text, lets you tick off ingredients and steps, and
+- **Cook mode** shows large text, lets you tick off ingredients and steps
+  (the next one scrolls into place), and
   keeps the screen on. The label under the recipe name says whether the screen
   is actually being held on.
 - **Adjustable ingredient:** in the editor, turn on "Adjust this in Cook mode"
