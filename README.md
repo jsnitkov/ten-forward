@@ -2,7 +2,8 @@
 
 A small, private recipe app for iPhone, iPad and Mac. The whole app is
 `index.html`; there is no server. Colors come from photos of the Ten Forward
-set in *Star Trek: The Next Generation*.
+set in *Star Trek: The Next Generation*; the layout follows NinjaBudget. The font
+is Plus Jakarta Sans, kept in `fonts/` with its license.
 
 ## What it does
 

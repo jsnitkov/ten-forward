@@ -1,7 +1,7 @@
 // Lets Ten-Forward open without a connection. Always prefers the live copy, so a
 // new version shows up on the next online launch. Recipes are never cached here.
 const CACHE = "ten-forward";
-const FILES = ["./", "manifest.webmanifest", "icon.png"];
+const FILES = ["./", "manifest.webmanifest", "icon.png", "fonts/plus-jakarta-sans.woff2"];
 
 self.addEventListener("install", e => {
   self.skipWaiting();
