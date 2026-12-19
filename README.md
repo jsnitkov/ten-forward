@@ -9,7 +9,8 @@ is Plus Jakarta Sans, kept in `fonts/` with its license.
 
 - **Recipes** with a photo, ingredients, steps and notes, plus search.
 - **Cook mode** shows large text, lets you tick off ingredients and steps
-  (the next one scrolls into place), and
+  (the next one scrolls into place; side by side, each column scrolls on its
+  own), lists ingredients in the order the steps use them, and
   keeps the screen on. The label under the recipe name says whether the screen
   is actually being held on.
 - **Adjustable ingredient:** in the editor, turn on "Adjust this in Cook mode"

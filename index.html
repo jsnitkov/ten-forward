@@ -222,6 +222,11 @@
     .intro.two .hero{height:100%;min-height:300px;}
     .cols{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start;}
     .cook{font-size:22px;}
+    /* Each column scrolls by itself, so ticking ingredients leaves the steps alone. */
+    .cook.split{padding-bottom:0;}
+    .cook.split .cols{height:calc(100dvh - var(--barh, 80px));grid-template-rows:minmax(0,1fr);align-items:stretch;}
+    .cook.split .cols>section{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(40px + var(--bottom));scrollbar-width:none;}
+    .cook.split .cols>section::-webkit-scrollbar{display:none;}
   }
 
   .sync{color:var(--muted);font-size:14px;margin:10px 0 0;}
@@ -685,6 +690,36 @@
     return false;
   }
 
+  // Where each ingredient is first used: the earliest step that names it.
+  var SKIP = new Set(("a an and or of to for with in on the about into plus each per some more extra few several large small medium big "+
+    "fresh dried ground whole chopped minced diced sliced peeled smashed crushed grated shredded halved quartered cubed trimmed finely "+
+    "roughly thinly thickly cut optional divided softened melted room temperature cold warm hot boneless skinless bone in packed "+
+    "sprig pinch dash optional recommended stage preference garnish garnishing drizzling can jar bunch clove head stalk stalks piece pieces cup cups tbsp tsp lb lbs oz g kg ml serving "+
+    "taste needed good quality low sodium unsalted salted neutral").split(" "));
+  function words(t){ return t.toLowerCase().replace(/\([^)]*\)/g, " ").match(/[a-z]+/g) || []; }
+  function stem(w){ return w.replace(/(ies)$/, "y").replace(/(oes|ches|shes|sses)$/, function(m){ return m.slice(0, -2); }).replace(/([^s])s$/, "$1"); }
+  function stepOrder(ingredients, steps){
+    var said = steps.map(function(s){ return new Set(words(s).map(stem)); });
+    function first(list){ for(var n = 0; n < said.length; n++) if(list.some(function(w){ return said[n].has(w); })) return n; return -1; }
+    var at = ingredients.map(function(i){
+      var parts = i.name.toLowerCase().replace(/\([^)]*\)/g, " ").split(/,|\bor\b|:/);
+      var heads = [], rest = [];
+      parts.forEach(function(p){
+        var w = words(p).map(stem).filter(function(x){ return !SKIP.has(x) && x.length > 2; });
+        if(!w.length) return;
+        heads.push(w[w.length - 1]);
+        rest.push.apply(rest, w);
+      });
+      var n = first(heads);
+      return n >= 0 ? n : first(rest);
+    });
+    // Something no step names stays beside the ingredient listed before it.
+    at.forEach(function(n, k){ if(n < 0) at[k] = k ? at[k - 1] : -1; });
+    var firstKnown = at.find(function(n){ return n >= 0; });
+    at = at.map(function(n){ return n < 0 ? (firstKnown === undefined ? 0 : firstKnown) : n; });
+    return ingredients.map(function(_, k){ return k; }).sort(function(a, b){ return at[a] - at[b] || a - b; }).map(function(k){ return {k:k, step:at[k]}; });
+  }
+
   function viewCook(r, c){
     page = null;
     var adj = r.ingredients.find(function(i){ return i.adjustable; });
@@ -696,19 +731,19 @@
     var rows = {ing:[], steps:[]}, moving;
     function moveOn(kind, done){
       function left(k){ return rows[k].filter(function(o){ return !c[k].includes(o.n); }); }
+      // Side by side, only the column being ticked moves. Stacked, the last ingredient leads on to the steps.
+      var split = wrap.classList.contains("split"), col = done.b.closest("section");
       // Ingredients get ticked in any order, so never scroll past one that's left.
-      var next = kind === "ing" ? left("ing")[0] || left("steps")[0]
+      var next = kind === "ing" ? left("ing")[0] || (!split && left("steps")[0])
         : left("steps").find(function(o){ return o.n > done.n; });
       if(!next || !next.b.isConnected) return;
-      var top = document.querySelector(".bar").offsetHeight + 12, at = next.b.getBoundingClientRect().top;
       var sameList = rows[kind].includes(next);
-      // Side by side, stay put while the next one is easy to see, so the other column does too.
-      if(sameList && matchMedia("(min-width:760px)").matches && at > top && at < innerHeight * .6) return;
+      var top = split ? col.getBoundingClientRect().top + 8 : document.querySelector(".bar").offsetHeight + 12;
       // Keep a short row just ticked in view, in case it was a mistake.
       if(sameList && done.b.nextElementSibling === next.b && done.b.offsetHeight < 100) top += done.b.offsetHeight;
-      var by = at - top;
+      var by = next.b.getBoundingClientRect().top - top;
       if(sameList && by < 0) return;
-      scrollBy({top:by, behavior:matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
+      (split ? col : window).scrollBy({top:by, behavior:matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
     }
 
     function checkItem(kind, n, label, body){
@@ -768,14 +803,16 @@
         h("div", {className:"scale"}, scaleText, reset));
     }
 
-    var ings = r.ingredients.map(function(i, n){
+    // Listed in the order the steps use them; checks still belong to the ingredient, not the place.
+    var ings = stepOrder(r.ingredients, r.steps).map(function(o){
+      var i = r.ingredients[o.k], n = o.k;
       if(i === adj) return null;
       var a = h("span", {className:"amt"});
       amounts.push({i:i, n:a});
       return checkItem("ing", n, "", [a, h("span", {className:"what"}, i.name)]);
     });
 
-    show(h("div", {className:"wrap cook"},
+    var wrap = h("div", {className:"wrap cook"},
       h("div", {className:"bar"},
         h("div", {className:"grow"}, h("h1", {}, r.name), h("div", {id:"awake", className:"awake", role:"status"})),
         h("button", {className:"btn", onclick:function(e){
@@ -787,7 +824,18 @@
         h("section", {},
           r.steps.length > 0 && h("div", {className:"card"}, h("h2", {className:"sect"}, "Steps"),
             r.steps.map(function(s, n){ return checkItem("steps", n, String(n + 1), h("span", {className:"what"}, s)); })),
-          r.notes && h("div", {className:"card"}, h("h2", {className:"sect"}, "Notes"), h("p", {className:"notes"}, r.notes))))));
+          r.notes && h("div", {className:"card"}, h("h2", {className:"sect"}, "Notes"), h("p", {className:"notes"}, r.notes)))));
+    show(wrap);
+    // Two columns side by side get a scroll each, sized to the space under the bar.
+    var wide = matchMedia("(min-width:760px)");
+    function layout(){
+      if(!wrap.isConnected){ wide.removeEventListener("change", layout); removeEventListener("resize", layout); return; }
+      var split = wide.matches && !!wrap.querySelector(".cols>section+section .card");
+      wrap.classList.toggle("split", split);
+      var bar = wrap.querySelector(".bar");
+      wrap.style.setProperty("--barh", bar.offsetHeight + parseFloat(getComputedStyle(bar).marginBottom) + "px");
+    }
+    wide.addEventListener("change", layout); addEventListener("resize", layout); layout();
     apply();
     wakeWanted = true; keepAwake();
   }
