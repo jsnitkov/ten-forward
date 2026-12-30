@@ -514,6 +514,131 @@
 
   // ---- Editor ----
   var onPhoto = null;
+  // ---- Reading a pasted recipe ----
+  // Sorts plain text into the same fields as the form. Anything it can't place goes to the notes.
+  var NUM = "(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d*\\s*[¼½¾⅓⅔⅛⅜⅝⅞]|\\d+[.,]\\d+|\\.\\d+|\\d+)\\+?";
+  var AMOUNT = NUM + "(?:\\s*(?:-|–|—|\\bto\\b|\\bor\\b)\\s*" + NUM + ")?";
+  var WEIGHT = "(?:lbs?|pounds?|oz|ounces?|kgs?|kilos?|kilograms?|g|grams?|кг|г|гр)";
+  var UNIT = "(?:" + WEIGHT + "|fl\\.? ?oz|fluid ounces?|tsps?|teaspoons?|tbsps?|tbs|tablespoons?|cups?|ml|milliliters?|l|liters?|litres?|" +
+    "quarts?|qts?|pints?|pts?|gallons?|pinch(?:es)?|dash(?:es)?|cloves?|cans?|jars?|bottles?|packages?|packets?|pkgs?|sticks?|bunch(?:es)?|" +
+    "sprigs?|slices?|stalks?|heads?|handfuls?|parts?|t|мл|л|ст\\. ?л|ч\\. ?л|стакан(?:а|ов)?|ложк[аи]|шт)";
+  var END = "\\.?(?=$|[\\s,;()\\/])";
+  var LEADING = new RegExp("^(" + AMOUNT + ")(?:[\\s-]*(" + UNIT + END + "))?(?=$|[^\\d.])\\s*(?:of\\s+)?(.*)$", "i");
+  var TRAILING = new RegExp("^(.*?\\S)\\s*(?:[,:–—]|\\s-)\\s*(" + AMOUNT + ")\\s*(" + UNIT + "\\.?)$", "i");
+  var HOISTS = [new RegExp("\\s*\\(\\s*(?:about |approx\\.? |~)?(" + AMOUNT + ")[\\s-]*(" + WEIGHT + "\\.?)\\s*\\)", "i"),
+    new RegExp("^(" + AMOUNT + ")[\\s-]*(" + WEIGHT + END + ")", "i")];
+  var MEAT = /\b(beef|brisket|picanha|steaks?|sirloin|rib-?eye|chuck|tri-?tip|roast|ribs?|pork|ham|lamb|mutton|goat|veal|venison|bison|chicken|turkey|duck|shoulder|butt|loin|tenderloin|shanks?|wings?|thighs?|drumsticks?|breasts?|salmon|tuna|cod|halibut|fish|shrimp|prawns?|sausages?|meat)\b/i;
+  var NOT_MEAT = /\b(broth|stock|tallow|fat|bouillon|sauce|seasoning|rub|powder|gravy|drippings)\b/i;
+  var HEADS = [
+    ["ing", /^(?:the )?(?:ingredients?(?: list)?|what you(?:['’]ll)? need|you['’]ll need|ингредиенты|состав)(?=$|[\s:(])/i],
+    ["steps", /^(?:the )?(?:directions?|instructions?|method|steps|preparation|procedure|how to (?:make|cook)(?: it)?|(?:способ )?приготовлени[ея])(?=$|[\s:(])/i],
+    ["notes", /^(?:(?:recipe|cook['’]?s|chef['’]?s) )?(?:notes?|tips?|nutrition(?: facts)?|storage|заметки|примечани[ея])(?=$|[\s:(])/i]
+  ];
+  var LABEL = /\s+[-–—|]?\s*((?:best cut|cut|serves|servings|yield|makes|(?:prep|cook|total|active)(?:ing)? time|time|difficulty|source|description|notes?)\s*:.*)$/i;
+  var NUMBERED = /^(?:step\s*\d+\s*[.:)–-]?|\d+\s*[.)](?=\s|$|[^\d\s]))\s*/i;
+
+  function readIngredient(line, group){
+    var text = line.replace(/^(\d{1,3}),(\d{3})(?!\d)/, "$1$2").replace(/^(\d+)-(\d\/\d)/, "$1 $2");
+    var rough = /^(?:about|approx(?:imately|\.)?|~)\s*(?=[\d.¼½¾⅓⅔⅛⅜⅝⅞])/i.exec(text);
+    if(rough) text = text.slice(rough[0].length);
+    var i = {amount:"", unit:"", name:text, adjustable:false}, m = LEADING.exec(text);
+    if(m) i = {amount:m[1], unit:m[2] || "", name:m[3], adjustable:false};
+    else if((m = TRAILING.exec(text))) i = {amount:m[2], unit:m[3], name:m[1], adjustable:false};
+    i.amount = i.amount.replace(/\s*(?:\bto\b|\bor\b|-|–|—)\s*/i, "–").trim();
+    // "1 whole picanha (3 lb)": the weight is what matters for scaling.
+    if(i.amount === "1" && !i.unit && MEAT.test(i.name) && !NOT_MEAT.test(i.name)) HOISTS.some(function(re){
+      var w = re.exec(i.name);
+      if(!w) return false;
+      i.amount = w[1].replace(/\s*(?:\bto\b|\bor\b|-|–|—)\s*/i, "–"); i.unit = w[2];
+      i.name = i.name.replace(w[0], "").trim();
+      return true;
+    });
+    if(i.name && rough) i.name += " (approx.)";
+    if(i.name && group) i.name += " (" + group + ")";
+    return i;
+  }
+
+  function readRecipe(text){
+    var lines = text.replace(/\r\n?|\u2028|\u2029/g, "\n").replace(/[\u00a0\u2000-\u200a\u202f]/g, " ").replace(/[\u200b\ufeff]/g, "").replace(/⁄/g, "/")
+      .split("\n").map(function(l){
+        return l.replace(/^\s*(?:#+\s+|>\s+)/, "").replace(/\*\*|__/g, "").replace(/^\s*(?:[•●◦▪‣·▢☐□✓]|[-–—*+](?=\s)|\[[ x]?\])\s*/i, "").trim();
+      }).filter(Boolean);
+    function head(l){
+      for(var n = 0; n < HEADS.length; n++){
+        var m = HEADS[n][1].exec(l);
+        if(!m) continue;
+        var rest = l.slice(m[0].length).trim();
+        // "Ingredients", "Ingredients (serves 4):" and "Notes: keep it warm" are headings. "Steps away from…" isn't.
+        if(!rest || /^(?:\([^)]*\))?\s*:/.test(rest) || /^\([^)]*\)$/.test(rest))
+          return {kind:HEADS[n][0], aside:(/^\(([^)]*)\)/.exec(rest) || [])[1] || "", rest:rest.replace(/^(?:\([^)]*\))?\s*:?\s*/, "")};
+      }
+      return null;
+    }
+    var out = {name:"", ingredients:[], steps:[], notes:"", more:false};
+    if(!lines.length) return out;
+    out.notes = [];
+
+    // A second recipe starts at the line above its own ingredients heading.
+    var seenSteps = false;
+    for(var k = 1; k < lines.length; k++){
+      var hk = head(lines[k]);
+      if(hk && hk.kind === "steps") seenSteps = true;
+      if(hk && hk.kind === "ing" && seenSteps){
+        var cut = k - 1;
+        for(var b = k - 1; b > k - 5 && b > 0 && !head(lines[b]); b--) if(/^\d+[.)]\s/.test(lines[b])){ cut = b; break; }
+        lines = lines.slice(0, cut); out.more = true; break;
+      }
+    }
+
+    if(!head(lines[0])){
+      var title = lines.shift().replace(/^(?:recipe|title|name)\s*:\s*/i, "").replace(/^#?\d+\s*[.)]\s+/, "");
+      var extra = LABEL.exec(title);
+      if(extra){ out.notes.push(extra[1].trim()); title = title.slice(0, extra.index); }
+      out.name = title.replace(/[\s:–—-]+$/, "");
+    }
+
+    var headed = lines.some(function(l){ var f = head(l); return f && f.kind === "steps"; });
+    var kind = "", group = "", held = "", lead = "", numbered = false;
+    function amountFirst(l){ return LEADING.test(l) && !/^\d+\s*[.)]\s/.test(l); }
+    function addStep(l){
+      var mark = NUMBERED.exec(l), body = mark ? l.slice(mark[0].length) : l;
+      if(!out.steps.length && mark) numbered = true;
+      // In a numbered list, a line without a number carries on the step above it.
+      if(numbered && !mark && out.steps.length){ out.steps[out.steps.length - 1] = (out.steps[out.steps.length - 1] + " " + body).trim(); return; }
+      if(!mark && /:$/.test(body) && body.length < 50){ lead = body + " "; return; }
+      out.steps.push(lead + body); lead = "";
+    }
+    lines.forEach(function(l){
+      var found = head(l);
+      if(found){
+        kind = found.kind; group = "";
+        if(found.aside) out.notes.push(found.aside);
+        if(!found.rest) return;
+        l = found.rest;
+      }
+      var bare = l.replace(NUMBERED, ""), sentence = /[.!]$/.test(l) && l.length > 45 || l.length > 110;
+      if(!kind && amountFirst(l) && !sentence) kind = "ing";
+      else if(!kind && /^(?:step\s*)?\d+\s*[.):]/i.test(l) && !amountFirst(bare)) kind = "steps";
+      // No directions heading: a numbered line or a full sentence means the steps have begun.
+      else if(kind === "ing" && !headed && !found && !amountFirst(bare) && (sentence || NUMBERED.test(l) && /[.!]$/.test(l))) kind = "steps";
+      if(kind === "steps") return addStep(l);
+      if(kind !== "ing"){ out.notes.push(l); return; }
+      l = held + (NUMBERED.test(l) ? bare : l); held = "";
+      if(/:$/.test(l) && !amountFirst(l)){ group = l.replace(/\s*:$/, "").replace(/^for (?:the )?(?!serving)/i, ""); return; }
+      var i = readIngredient(l, group);
+      if(i.name) out.ingredients.push(i); else held = l + " "; // the amount was on a line of its own
+    });
+    if(held) out.ingredients.push({amount:"", unit:"", name:held.trim(), adjustable:false});
+    if(lead) out.steps.push(lead.trim());
+    out.steps = out.steps.filter(Boolean);
+    var meat = out.ingredients.find(function(i){
+      return new RegExp("^" + WEIGHT + "\\.?$", "i").test(i.unit) && MEAT.test(i.name) && !NOT_MEAT.test(i.name) && middle(i.amount) > 0;
+    });
+    if(meat) meat.adjustable = true;
+    out.notes = out.notes.join("\n");
+    return out;
+  }
+
   function viewEdit(r){
     page = null;
     var photo = r ? r.photo : "", rows = [];
@@ -557,8 +682,37 @@
       return row;
     }
     function mark(){ rows.forEach(function(o){ o.box.classList.toggle("on", o.adj.checked); }); }
-    (r && r.ingredients.length ? r.ingredients : [{amount:"", unit:"", name:"", adjustable:false}]).forEach(addRow);
-    mark(); drawPhoto();
+    function fillRows(items){
+      rows.splice(0).forEach(function(o){ o.box.remove(); });
+      (items.length ? items : [{amount:"", unit:"", name:"", adjustable:false}]).forEach(addRow);
+      mark();
+    }
+    fillRows(r ? r.ingredients : []); drawPhoto();
+
+    // A new recipe can be pasted in whole. It only fills in the form, so it can be checked before saving.
+    var paste = null, filled;
+    if(!r){
+      var said = h("p", {className:"hint", role:"status", hidden:true});
+      var raw = h("textarea", {id:"fPaste", rows:4, placeholder:"Paste the whole recipe here: name, ingredients and directions.",
+        onpaste:function(){ setTimeout(fill); }});
+      paste = h("div", {className:"card"}, h("label", {className:"field", htmlFor:"fPaste", style:"margin-top:0"}, "Paste a recipe"), raw, said,
+        h("div", {className:"photo-row"}, h("button", {className:"btn", onclick:fill}, "Fill in the form")));
+    }
+    function fields(){ var o = read(); o.photo = ""; return JSON.stringify(o); }
+    function fill(){
+      function tell(msg){ said.textContent = msg; said.hidden = false; }
+      var got = readRecipe(raw.value);
+      if(!got.ingredients.length && !got.steps.length)
+        return tell(raw.value.trim() ? "Couldn’t find any ingredients or steps in that. Your text is still here." : "Paste a recipe first.");
+      if(fields() !== filled && !confirm("Replace what you’ve entered below with the pasted recipe?")) return;
+      name.value = got.name; steps.value = got.steps.join("\n"); notes.value = got.notes;
+      fillRows(got.ingredients);
+      filled = fields();
+      var adj = got.ingredients.find(function(i){ return i.adjustable; });
+      tell("Filled in " + plural(got.ingredients.length, "ingredient") + " and " + plural(got.steps.length, "step") + ". Check them below, then save." +
+        (adj ? " Cook mode will adjust by the weight of “" + adj.name + "”." : "") +
+        (got.more ? " This looks like more than one recipe, so only the first was used." : ""));
+    }
 
     function read(){
       return { id:r ? r.id : "", name:name.value.trim(), photo:photo, notes:notes.value.trim(),
@@ -568,6 +722,7 @@
         }) };
     }
     var before = JSON.stringify(read());
+    filled = fields();
     function leave(){ onPhoto = null; if(r) viewRecipe(r.id); else viewList(); }
     function fail(msg, field){ err.textContent = msg; err.hidden = false; field.focus(); }
 
@@ -609,6 +764,7 @@
         h("span", {className:"grow"}),
         h("button", {className:"btn primary", onclick:save}, "Save")),
       h("h1", {className:"title"}, r ? "Edit recipe" : "New recipe"),
+      paste,
       h("label", {className:"field", htmlFor:"fName"}, "Name"), name,
       h("div", {className:"field"}, "Photo"), pic, h("div", {className:"photo-row"}, pick, drop),
       h("div", {className:"field"}, "Ingredients"),

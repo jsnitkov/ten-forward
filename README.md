@@ -8,6 +8,8 @@ is Plus Jakarta Sans, kept in `fonts/` with its license.
 ## What it does
 
 - **Recipes** with a photo, ingredients, steps and notes, plus search.
+- **Paste a recipe:** in a new recipe, paste the whole text and the app sorts it
+  into name, ingredients, steps and notes for you to check before saving.
 - **Cook mode** shows large text, lets you tick off ingredients and steps
   (the next one scrolls into place; side by side, each column scrolls on its
   own), lists ingredients in the order the steps use them, and
